@@ -1,0 +1,12 @@
+[package]
+name = "vimis-core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "vimis_core"
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+uniffi = "0.29"
+thiserror = "2"
