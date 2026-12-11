@@ -8,8 +8,6 @@ pub enum CoreError {
     InvalidQuantity,
     #[error("Cart total exceeds the supported range")]
     TotalOverflow,
-    #[error("Coordinates are outside the valid range")]
-    InvalidCoordinates,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, uniffi::Enum)]
@@ -49,7 +47,9 @@ pub fn cart_subtotal(lines: Vec<CartLine>) -> Result<i64, CoreError> {
             .unit_price
             .checked_mul(i64::from(line.quantity))
             .ok_or(CoreError::TotalOverflow)?;
-        total.checked_add(line_total).ok_or(CoreError::TotalOverflow)
+        total
+            .checked_add(line_total)
+            .ok_or(CoreError::TotalOverflow)
     })
 }
 
@@ -65,13 +65,19 @@ pub fn is_valid_coordinates(latitude: f64, longitude: f64) -> bool {
 pub fn can_transition_order(from: OrderStatus, to: OrderStatus) -> bool {
     matches!(
         (from, to),
-        (OrderStatus::Pending, OrderStatus::Accepted | OrderStatus::Cancelled)
-            | (OrderStatus::Accepted, OrderStatus::Preparing | OrderStatus::Cancelled)
-            | (
-                OrderStatus::Preparing,
-                OrderStatus::Delivering | OrderStatus::Completed | OrderStatus::Cancelled
-            )
-            | (OrderStatus::Delivering, OrderStatus::Completed | OrderStatus::Cancelled)
+        (
+            OrderStatus::Pending,
+            OrderStatus::Accepted | OrderStatus::Cancelled
+        ) | (
+            OrderStatus::Accepted,
+            OrderStatus::Preparing | OrderStatus::Cancelled
+        ) | (
+            OrderStatus::Preparing,
+            OrderStatus::Delivering | OrderStatus::Completed | OrderStatus::Cancelled
+        ) | (
+            OrderStatus::Delivering,
+            OrderStatus::Completed | OrderStatus::Cancelled
+        )
     )
 }
 
@@ -82,8 +88,14 @@ mod tests {
     #[test]
     fn subtotal_sums_multiple_lines() {
         let lines = vec![
-            CartLine { unit_price: 125_000, quantity: 2 },
-            CartLine { unit_price: 50_000, quantity: 1 },
+            CartLine {
+                unit_price: 125_000,
+                quantity: 2,
+            },
+            CartLine {
+                unit_price: 50_000,
+                quantity: 1,
+            },
         ];
         assert_eq!(cart_subtotal(lines).unwrap(), 300_000);
     }
@@ -91,11 +103,17 @@ mod tests {
     #[test]
     fn subtotal_rejects_negative_prices_and_zero_quantity() {
         assert!(matches!(
-            cart_subtotal(vec![CartLine { unit_price: -1, quantity: 1 }]),
+            cart_subtotal(vec![CartLine {
+                unit_price: -1,
+                quantity: 1
+            }]),
             Err(CoreError::NegativePrice)
         ));
         assert!(matches!(
-            cart_subtotal(vec![CartLine { unit_price: 1, quantity: 0 }]),
+            cart_subtotal(vec![CartLine {
+                unit_price: 1,
+                quantity: 0
+            }]),
             Err(CoreError::InvalidQuantity)
         ));
     }
@@ -103,7 +121,10 @@ mod tests {
     #[test]
     fn subtotal_detects_overflow() {
         assert!(matches!(
-            cart_subtotal(vec![CartLine { unit_price: i64::MAX, quantity: 2 }]),
+            cart_subtotal(vec![CartLine {
+                unit_price: i64::MAX,
+                quantity: 2
+            }]),
             Err(CoreError::TotalOverflow)
         ));
     }
@@ -117,8 +138,17 @@ mod tests {
 
     #[test]
     fn order_transitions_reject_terminal_and_skipped_states() {
-        assert!(can_transition_order(OrderStatus::Pending, OrderStatus::Accepted));
-        assert!(!can_transition_order(OrderStatus::Pending, OrderStatus::Completed));
-        assert!(!can_transition_order(OrderStatus::Completed, OrderStatus::Cancelled));
+        assert!(can_transition_order(
+            OrderStatus::Pending,
+            OrderStatus::Accepted
+        ));
+        assert!(!can_transition_order(
+            OrderStatus::Pending,
+            OrderStatus::Completed
+        ));
+        assert!(!can_transition_order(
+            OrderStatus::Completed,
+            OrderStatus::Cancelled
+        ));
     }
 }
